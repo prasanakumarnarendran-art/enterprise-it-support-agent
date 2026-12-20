@@ -1,0 +1,15 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "IT Support API",
+      "type": "debugpy",
+      "request": "launch",
+      "python": "${workspaceFolder}/.venv/Scripts/python.exe",
+      "cwd": "${workspaceFolder}",
+      "module": "uvicorn",
+      "args": ["app.main:app", "--app-dir", "backend", "--host", "127.0.0.1", "--port", "8001"],
+      "console": "internalConsole"
+    }
+  ]
+}
