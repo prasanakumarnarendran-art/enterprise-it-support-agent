@@ -24,6 +24,10 @@ Use POST /agent/chat with the same authorization and request fields as /chat. Tr
 
 The chat tests mock OpenAI HTTP responses and roll back database writes. They exercise both tool calls but cannot verify live model access or tool selection. To test live, use Swagger with your own API key configured on the server.
 
+## Employee ticket approval
+
+See the [ticket walkthrough](docs/tickets.md) for preview, explicit approval or decline, and tracking. The authenticated ticket endpoints work independently of the model.
+
 ## Set up PostgreSQL once
 
 Run ` .\.venv\Scripts\python.exe backend\setup_db.py ` in PowerShell. Enter your local postgres password at the hidden prompt. The script creates enterprise_it_support on localhost port 5432 and a separate login named it_support_app. Its generated password is saved in the Git-ignored backend/.env file. Keep this file private.

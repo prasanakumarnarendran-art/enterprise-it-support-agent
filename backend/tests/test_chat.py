@@ -10,7 +10,8 @@ from app.main import app
 
 @pytest.mark.anyio
 @pytest.mark.parametrize("path,tool", [("/chat", None), ("/agent/chat", "diagnose_wifi"),
-                                       ("/agent/chat", "diagnose_vpn")])
+                                       ("/agent/chat", "diagnose_vpn"),
+                                       ("/agent/chat", "prepare_ticket")])
 async def test_chat(monkeypatch, path, tool):
     requests = []
 
@@ -19,11 +20,12 @@ async def test_chat(monkeypatch, path, tool):
         requests.append(body)
         assert body["store"] is False
         if tool and len(requests) == 1:
+            args = {"description": "Wi-Fi keeps dropping"} if tool == "prepare_ticket" else {}
             assert tool in [entry["name"] for entry in body["tools"]]
             return httpx.Response(200, json={
                 "id": "resp_tool", "object": "response", "status": "completed",
                 "model": "test", "created_at": 1700000000,
-                "output": [{"type": "function_call", "name": tool, "arguments": "{}",
+                "output": [{"type": "function_call", "name": tool, "arguments": json.dumps(args),
                             "call_id": "call_test", "id": "fc_test", "status": "completed"}],
             })
         return httpx.Response(200, json={
@@ -62,6 +64,8 @@ async def test_chat(monkeypatch, path, tool):
             async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app),
                                          base_url="http://test") as client:
                 data = {"message": "VPN is down" if tool == "diagnose_vpn" else "Wi-Fi is down"}
+                if tool == "prepare_ticket":
+                    data = {"message": "Open a ticket for my Wi-Fi problem"}
                 assert (await client.post(path, json=data)).status_code == 401
                 app.dependency_overrides[auth.current_session] = lambda: (first, "one")
                 assert (await client.post(path, json={"message": "  "})).status_code == 422
@@ -70,6 +74,14 @@ async def test_chat(monkeypatch, path, tool):
                 monkeypatch.setenv("OPENAI_API_KEY", "fake-test-key")
                 r = await client.post(path, json=data)
                 assert r.status_code == 200
+                if tool == "prepare_ticket":
+                    item = r.json()["ticket_request"]
+                    assert item["chat_id"] == r.json()["chat_id"]
+                    assert item["description"] == "Wi-Fi keeps dropping"
+                    assert (await client.get("/tickets/" + item["request_id"])).status_code == 404
+                    decision = "/tickets/requests/" + item["request_id"] + "/decision"
+                    assert (await client.post(decision, json={"decision": "decline"})).json() == "declined"
+                    return
                 assert r.json()["reply"].endswith("Try reconnecting.")
                 if tool:
                     assert "Simulated diagnostic" in r.json()["reply"]

@@ -6,6 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from .auth import current_session, database
 from .llm import generate
 from .langchain_agent import run_agent
+from .tickets import Preview, preview
 
 router = APIRouter(tags=["IT support"])
 
@@ -20,21 +21,22 @@ class ChatRequest(BaseModel):
 class ChatReply(BaseModel):
     chat_id: UUID
     reply: str
+    ticket_request: Preview | None = None
 
 
-@router.post("/chat")
+@router.post("/chat", response_model_exclude_none=True)
 def chat(data: ChatRequest, session=Depends(current_session), conn=Depends(database)) -> ChatReply:
     """Omit chat_id to start a conversation. Send the returned ID to continue it."""
-    return conversation(data, session, conn, generate)
+    return conversation(data, session, conn, use_agent=False)
 
 
-@router.post("/agent/chat")
+@router.post("/agent/chat", response_model_exclude_none=True)
 def agent_chat(data: ChatRequest, session=Depends(current_session), conn=Depends(database)) -> ChatReply:
     """Ask the LangChain agent for IT help. Wi-Fi and VPN diagnostics are simulated."""
-    return conversation(data, session, conn, run_agent)
+    return conversation(data, session, conn, use_agent=True)
 
 
-def conversation(data, session, conn, respond):
+def conversation(data, session, conn, *, use_agent):
     user_id = session[0]
     chat_id = data.chat_id
     history = []
@@ -51,7 +53,8 @@ def conversation(data, session, conn, respond):
             (chat_id,),
         ).fetchall()
         history = [{"role": role, "content": content} for role, content in reversed(rows)]
-    reply = respond(history + [{"role": "user", "content": data.message}])
+    messages = history + [{"role": "user", "content": data.message}]
+    reply, draft = run_agent(messages, conn, user_id) if use_agent else (generate(messages), None)
     if not chat_id:
         chat_id = conn.execute(
             "INSERT INTO chats(user_id) VALUES (%s) RETURNING id", (user_id,)
@@ -61,5 +64,8 @@ def conversation(data, session, conn, respond):
            VALUES (%s,'user',%s),(%s,'assistant',%s)""",
         (chat_id, data.message, chat_id, reply),
     )
+    request = None
+    if draft:
+        request = preview(user_id, draft.model_copy(update={"chat_id": chat_id}))
     conn.commit()
-    return ChatReply(chat_id=chat_id, reply=reply)
+    return ChatReply(chat_id=chat_id, reply=reply, ticket_request=request)
