@@ -6,10 +6,12 @@ from fastapi import FastAPI, HTTPException
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from .auth import router
+from .chat import router as chat_router
 
 
 app = FastAPI(title="Enterprise IT Support Operations Agent", version="0.1.0")
 app.include_router(router)
+app.include_router(chat_router)
 
 
 @app.exception_handler(RequestValidationError)
