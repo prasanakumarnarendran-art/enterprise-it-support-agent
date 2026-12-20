@@ -12,11 +12,15 @@ The API provides account registration, login, profile lookup, logout, health che
 
 Accounts persist in PostgreSQL. This local single-process build uses an in-memory signing key and session list. Sessions end after 30 minutes, on logout or on server restart. Keep the API on localhost. Shared session storage and login rate limits are still needed before deployment.
 
+## Conversations and sessions
+
+Follow the [Step 8 walkthrough](docs/memory.md) to create and resume chats, browse saved messages and revoke individual sessions.
+
 ## Ask an IT question
 
 Add OPENAI_API_KEY to backend/.env without replacing IT_DB_PASSWORD. See backend/.env.example for the optional OPENAI_MODEL setting. Never commit the key. The default is gpt-6-luna. A live request requires model access and can incur API charges.
 
-After authorization, use POST /chat with `{"message":"My Wi-Fi keeps disconnecting."}`. To continue, include the returned chat_id in the next request. The server sends the current question and up to 10 recent messages from that conversation to OpenAI with store=false. Avoid sensitive information. Successful exchanges are saved in PostgreSQL. This stage provides advice only. It cannot run diagnostics or open tickets.
+After authorization, use POST /chat with `{"message":"My Wi-Fi keeps disconnecting."}`. To continue, include the returned chat_id in the next request. Both chat routes send the current question, up to 10 recent messages and selected older user excerpts from that conversation to OpenAI with store=false. Avoid sensitive information. Successful exchanges are saved in PostgreSQL. Direct chat provides advice only.
 
 ## LangChain support agent
 

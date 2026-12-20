@@ -1,6 +1,7 @@
 """Account and session endpoints for a single local FastAPI process."""
 import secrets
 import time
+from datetime import datetime, timezone
 from threading import Lock
 from uuid import UUID, uuid4
 
@@ -19,7 +20,7 @@ hasher = PasswordHasher()
 dummy_hash = hasher.hash(secrets.token_urlsafe(32))
 key = secrets.token_bytes(32)
 lifetime = 1800
-sessions: dict[str, int] = {}
+sessions: dict[str, tuple[UUID, int]] = {}
 lock = Lock()
 
 
@@ -97,9 +98,9 @@ def login(data: Login, response: Response, conn=Depends(database)):
     claims = {"sub": str(row[0]), "jti": sid, "iat": now, "exp": now + lifetime}
     token = jwt.encode(claims, key, algorithm="HS256")
     with lock:
-        for expired in [s for s, end in sessions.items() if end <= now]:
+        for expired in [s for s, (_, end) in sessions.items() if end <= now]:
             sessions.pop(expired)
-        sessions[sid] = claims["exp"]
+        sessions[sid] = (row[0], claims["exp"])
     response.headers["Cache-Control"] = "no-store"
     return Token(access_token=token)
 
@@ -114,9 +115,37 @@ def current_session(credentials: HTTPAuthorizationCredentials = Depends(bearer))
     except (jwt.InvalidTokenError, ValueError):
         raise unauthorized() from None
     with lock:
-        if claims["jti"] not in sessions:
+        if sessions.get(claims["jti"]) != (user_id, claims["exp"]):
             raise unauthorized()
     return user_id, claims["jti"]
+
+
+class SessionInfo(BaseModel):
+    session_id: UUID
+    current: bool
+    expires_at: datetime
+
+
+@router.get("/sessions")
+def list_sessions(session=Depends(current_session)) -> list[SessionInfo]:
+    """List only your active logins, without exposing bearer tokens."""
+    now = time.time()
+    with lock:
+        return [SessionInfo(session_id=sid, current=sid == session[1],
+                            expires_at=datetime.fromtimestamp(end, timezone.utc))
+                for sid, (owner, end) in sessions.items() if owner == session[0] and end > now]
+
+
+@router.delete("/sessions/{session_id}", status_code=204)
+def revoke(session_id: UUID, session=Depends(current_session)):
+    """Sign out a specific session belonging to the current employee."""
+    sid = str(session_id)
+    with lock:
+        entry = sessions.get(sid)
+        if not entry or entry[0] != session[0] or entry[1] <= time.time():
+            raise HTTPException(404, "Session not found")
+        del sessions[sid]
+    return Response(status_code=204)
 
 
 @router.get("/me", response_model=Profile)

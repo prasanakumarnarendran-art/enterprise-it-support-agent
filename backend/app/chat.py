@@ -7,6 +7,7 @@ from .auth import current_session, database
 from .llm import generate
 from .langchain_agent import run_agent
 from .tickets import Preview, preview
+from .memory import load_context
 
 router = APIRouter(tags=["IT support"])
 
@@ -39,20 +40,7 @@ def agent_chat(data: ChatRequest, session=Depends(current_session), conn=Depends
 def conversation(data, session, conn, *, use_agent):
     user_id = session[0]
     chat_id = data.chat_id
-    history = []
-    if chat_id:
-        owned = conn.execute(
-            "SELECT id FROM chats WHERE id=%s AND user_id=%s FOR UPDATE",
-            (chat_id, user_id),
-        ).fetchone()
-        if not owned:
-            raise HTTPException(404, "Chat not found")
-        rows = conn.execute(
-            """SELECT role,content FROM messages WHERE chat_id=%s
-               AND role IN ('user','assistant') ORDER BY id DESC LIMIT 10""",
-            (chat_id,),
-        ).fetchall()
-        history = [{"role": role, "content": content} for role, content in reversed(rows)]
+    history = load_context(conn, user_id, chat_id) if chat_id else []
     messages = history + [{"role": "user", "content": data.message}]
     reply, draft = run_agent(messages, conn, user_id) if use_agent else (generate(messages), None)
     if not chat_id:
