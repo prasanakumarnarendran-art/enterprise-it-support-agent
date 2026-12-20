@@ -1,6 +1,6 @@
 # Enterprise IT Support Operations Agent
 
-The API provides account registration, login, profile lookup, logout and health checks. The React interface and agents are planned.
+The API provides account registration, login, profile lookup, logout, health checks, direct chat and a LangChain support agent.
 
 ## Try authentication in Swagger
 
@@ -18,7 +18,11 @@ Add OPENAI_API_KEY to backend/.env without replacing IT_DB_PASSWORD. See backend
 
 After authorization, use POST /chat with `{"message":"My Wi-Fi keeps disconnecting."}`. To continue, include the returned chat_id in the next request. The server sends the current question and up to 10 recent messages from that conversation to OpenAI with store=false. Avoid sensitive information. Successful exchanges are saved in PostgreSQL. This stage provides advice only. It cannot run diagnostics or open tickets.
 
-The chat test mocks the OpenAI HTTP response and rolls back database writes. To test live, use Swagger with your own API key configured on the server.
+## LangChain support agent
+
+Use POST /agent/chat with the same authorization and request fields as /chat. Try `{"message":"My VPN will not connect."}`. The agent can call diagnose_wifi and diagnose_vpn. These tools return simulated results without contacting a device. They cannot change settings or create tickets. Tool results are sent to the model for the current turn. Only the user message and final reply are saved in PostgreSQL.
+
+The chat tests mock OpenAI HTTP responses and roll back database writes. They exercise both tool calls but cannot verify live model access or tool selection. To test live, use Swagger with your own API key configured on the server.
 
 ## Set up PostgreSQL once
 

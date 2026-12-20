@@ -4,27 +4,41 @@ from uuid import uuid4
 import httpx
 import pytest
 
-from app import auth, llm
+from app import auth, llm, langchain_agent
 from app.main import app
 
 
 @pytest.mark.anyio
-async def test_chat(monkeypatch):
+@pytest.mark.parametrize("path,tool", [("/chat", None), ("/agent/chat", "diagnose_wifi"),
+                                       ("/agent/chat", "diagnose_vpn")])
+async def test_chat(monkeypatch, path, tool):
     requests = []
 
     def respond(request):
         body = json.loads(request.content)
         requests.append(body)
         assert body["store"] is False
+        if tool and len(requests) == 1:
+            assert tool in [entry["name"] for entry in body["tools"]]
+            return httpx.Response(200, json={
+                "id": "resp_tool", "object": "response", "status": "completed",
+                "model": "test", "created_at": 1700000000,
+                "output": [{"type": "function_call", "name": tool, "arguments": "{}",
+                            "call_id": "call_test", "id": "fc_test", "status": "completed"}],
+            })
         return httpx.Response(200, json={
+            "model": "test", "created_at": 1700000000,
             "id": "resp_test", "object": "response", "status": "completed",
             "output": [{"type": "message", "role": "assistant", "id": "msg_test",
                         "status": "completed", "content": [
-                            {"type": "output_text", "text": "Check the Wi-Fi icon.", "annotations": []}
+                            {"type": "output_text", "text": "Try reconnecting.", "annotations": []}
                         ]}],
         })
 
     sdk = llm.OpenAI
+    chat_model = langchain_agent.ChatOpenAI
+    monkeypatch.setattr(langchain_agent, "ChatOpenAI", lambda **kwargs: chat_model(
+        **kwargs, http_client=httpx.Client(transport=httpx.MockTransport(respond))))
     monkeypatch.setattr(llm, "OpenAI", lambda **kwargs: sdk(
         **kwargs, http_client=httpx.Client(transport=httpx.MockTransport(respond))))
     monkeypatch.setattr(llm, "dotenv_values", lambda path: {})
@@ -47,23 +61,30 @@ async def test_chat(monkeypatch):
         try:
             async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app),
                                          base_url="http://test") as client:
-                data = {"message": "Wi-Fi is down"}
-                assert (await client.post("/chat", json=data)).status_code == 401
+                data = {"message": "VPN is down" if tool == "diagnose_vpn" else "Wi-Fi is down"}
+                assert (await client.post(path, json=data)).status_code == 401
                 app.dependency_overrides[auth.current_session] = lambda: (first, "one")
-                assert (await client.post("/chat", json={"message": "  "})).status_code == 422
-                assert (await client.post("/chat", json=data)).status_code == 503
+                assert (await client.post(path, json={"message": "  "})).status_code == 422
+                assert (await client.post(path, json=data)).status_code == 503
                 assert not conn.execute("SELECT 1 FROM chats WHERE user_id=%s", (first,)).fetchone()
                 monkeypatch.setenv("OPENAI_API_KEY", "fake-test-key")
-                r = await client.post("/chat", json=data)
+                r = await client.post(path, json=data)
                 assert r.status_code == 200
-                assert r.json()["reply"] == "Check the Wi-Fi icon."
+                assert r.json()["reply"].endswith("Try reconnecting.")
+                if tool:
+                    assert "Simulated diagnostic" in r.json()["reply"]
+                    outputs = [m["output"] for m in requests[1]["input"]
+                               if m.get("type") == "function_call_output"]
+                    assert len(outputs) == 1
+                    assert ("weak Wi-Fi" if tool == "diagnose_wifi" else "VPN session") in outputs[0]
                 follow = {"message": "What next?", "chat_id": r.json()["chat_id"]}
-                assert (await client.post("/chat", json=follow)).status_code == 200
-                assert [m["content"] for m in requests[-1]["input"]] == [
-                    data["message"], r.json()["reply"], follow["message"]]
+                assert (await client.post(path, json=follow)).status_code == 200
+                history = json.dumps(requests[-1]["input"], ensure_ascii=False)
+                assert data["message"] in history and follow["message"] in history
+                assert "Try reconnecting." in history
                 app.dependency_overrides[auth.current_session] = lambda: (second, "two")
-                assert (await client.post("/chat", json=follow)).status_code == 404
-                assert len(requests) == 2
+                assert (await client.post(path, json=follow)).status_code == 404
+                assert len(requests) == (3 if tool else 2)
         finally:
             app.dependency_overrides.clear()
             conn.rollback()

@@ -17,12 +17,17 @@ INSTRUCTIONS = (
 )
 
 
-def generate(messages):
+def model_settings():
     config = dotenv_values(ROOT / ".env")
     key = os.getenv("OPENAI_API_KEY") or config.get("OPENAI_API_KEY")
     model = os.getenv("OPENAI_MODEL") or config.get("OPENAI_MODEL") or "gpt-6-luna"
     if not key or not key.strip():
         raise HTTPException(503, "Set OPENAI_API_KEY in backend/.env")
+    return key.strip(), model
+
+
+def generate(messages):
+    key, model = model_settings()
     start = perf_counter()
     try:
         with OpenAI(api_key=key.strip(), timeout=30, max_retries=1) as client:

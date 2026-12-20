@@ -5,6 +5,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from .auth import current_session, database
 from .llm import generate
+from .langchain_agent import run_agent
 
 router = APIRouter(tags=["IT support"])
 
@@ -24,6 +25,16 @@ class ChatReply(BaseModel):
 @router.post("/chat")
 def chat(data: ChatRequest, session=Depends(current_session), conn=Depends(database)) -> ChatReply:
     """Omit chat_id to start a conversation. Send the returned ID to continue it."""
+    return conversation(data, session, conn, generate)
+
+
+@router.post("/agent/chat")
+def agent_chat(data: ChatRequest, session=Depends(current_session), conn=Depends(database)) -> ChatReply:
+    """Ask the LangChain agent for IT help. Wi-Fi and VPN diagnostics are simulated."""
+    return conversation(data, session, conn, run_agent)
+
+
+def conversation(data, session, conn, respond):
     user_id = session[0]
     chat_id = data.chat_id
     history = []
@@ -40,7 +51,7 @@ def chat(data: ChatRequest, session=Depends(current_session), conn=Depends(datab
             (chat_id,),
         ).fetchall()
         history = [{"role": role, "content": content} for role, content in reversed(rows)]
-    reply = generate(history + [{"role": "user", "content": data.message}])
+    reply = respond(history + [{"role": "user", "content": data.message}])
     if not chat_id:
         chat_id = conn.execute(
             "INSERT INTO chats(user_id) VALUES (%s) RETURNING id", (user_id,)
