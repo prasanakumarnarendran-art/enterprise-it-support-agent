@@ -20,6 +20,14 @@ app.include_router(memory_router)
 app.include_router(monitoring_router)
 
 
+@app.middleware("http")
+async def private_responses(request, call_next):
+    response = await call_next(request)
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    return response
+
+
 @app.exception_handler(RequestValidationError)
 async def validation_error(request, exc):
     # Never echo password fields or submitted bodies in validation errors.
