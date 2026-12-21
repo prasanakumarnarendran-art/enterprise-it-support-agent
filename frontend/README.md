@@ -20,7 +20,7 @@ npm run dev
 
 Open [the app](http://127.0.0.1:5173). Create an account with a password of 12 to 128 characters or sign in. The tab keeps its token in session storage. Sign out after use. Restarting FastAPI invalidates logins.
 
-* Choose a conversation to resume it or select New chat. The server creates a chat when the first message succeeds. Switch between LangChain and direct chat using the control below the message.
+* Choose a conversation to resume it or select New chat. The server creates a chat when the first message succeeds. Switch between LangChain, LangGraph and direct chat using the control below the message. Try “My VPN is down” in LangGraph without an API key.
 * New ticket opens a preview. Only Approve & create submits it. My tickets shows saved requests and their current status.
 * Active sessions lets you sign out individual logins.
 

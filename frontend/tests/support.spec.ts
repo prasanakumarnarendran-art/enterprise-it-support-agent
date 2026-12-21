@@ -39,7 +39,14 @@ for (const width of [1280, 390]) {
     await menu();
     await click("My Wi-Fi keeps disconnecting.");
     await expect(page.getByText("Test agent reply")).toBeVisible();
-    await click("LangChain agent");
+    const modes = page.getByLabel("Chat mode");
+    await modes.selectOption("/langgraph/chat");
+    await page.getByLabel("Message", { exact: true }).fill("My VPN is down");
+    await click("Send message");
+    await expect(
+      page.getByText(/Simulation: VPN session expired/),
+    ).toBeVisible();
+    await modes.selectOption("/chat");
     await page.getByLabel("Message", { exact: true }).fill("Please help");
     await click("Send message");
     await expect(page.getByText("Test direct reply")).toBeVisible();

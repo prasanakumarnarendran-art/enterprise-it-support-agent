@@ -6,6 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from .auth import current_session, database
 from .llm import generate
 from .langchain_agent import run_agent
+from .langgraph_agent import run_graph
 from .tickets import Preview, preview
 from .memory import load_context
 
@@ -28,21 +29,27 @@ class ChatReply(BaseModel):
 @router.post("/chat", response_model_exclude_none=True)
 def chat(data: ChatRequest, session=Depends(current_session), conn=Depends(database)) -> ChatReply:
     """Omit chat_id to start a conversation. Send the returned ID to continue it."""
-    return conversation(data, session, conn, use_agent=False)
+    return conversation(data, session, conn)
 
 
 @router.post("/agent/chat", response_model_exclude_none=True)
 def agent_chat(data: ChatRequest, session=Depends(current_session), conn=Depends(database)) -> ChatReply:
     """Ask the LangChain agent for IT help. Wi-Fi and VPN diagnostics are simulated."""
-    return conversation(data, session, conn, use_agent=True)
+    return conversation(data, session, conn, run_agent)
 
 
-def conversation(data, session, conn, *, use_agent):
+@router.post("/langgraph/chat", response_model_exclude_none=True)
+def graph_chat(data: ChatRequest, session=Depends(current_session), conn=Depends(database)) -> ChatReply:
+    """Route a support request through the custom graph. Diagnostics are simulated."""
+    return conversation(data, session, conn, run_graph)
+
+
+def conversation(data, session, conn, agent=None):
     user_id = session[0]
     chat_id = data.chat_id
     history = load_context(conn, user_id, chat_id) if chat_id else []
     messages = history + [{"role": "user", "content": data.message}]
-    reply, draft = run_agent(messages, conn, user_id) if use_agent else (generate(messages), None)
+    reply, draft = agent(messages, conn, user_id) if agent else (generate(messages), None)
     if not chat_id:
         chat_id = conn.execute(
             "INSERT INTO chats(user_id,title) VALUES (%s,%s) RETURNING id",

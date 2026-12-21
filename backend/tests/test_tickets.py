@@ -5,6 +5,7 @@ import pytest
 
 from app import auth, tickets
 from app.langchain_agent import ticket_tools
+from app.langgraph_agent import run_graph
 from app.main import app
 
 
@@ -70,6 +71,9 @@ async def lifecycle(client, conn, owner, other):
         args = {"ticket_id": request_id}
         assert "is open" in ticket_tools(conn, owner)[1].invoke(args)
         assert "not found" in ticket_tools(conn, other)[1].invoke(args)
+        query = [{"role": "user", "content": f"Track ticket {request_id}"}]
+        assert "is open" in run_graph(query, conn, owner)[0]
+        assert run_graph(query, conn, other) == ("Ticket not found.", None)
         app.dependency_overrides[auth.current_session] = lambda: (other, "two")
         assert (await client.get(track)).status_code == 404
         foreign = {**data, "chat_id": ticket["chat_id"]}

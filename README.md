@@ -1,6 +1,6 @@
 # Enterprise IT Support Operations Agent
 
-The API provides account registration, login, profile lookup, logout, health checks, direct chat and a LangChain support agent.
+The API provides account registration, login, profile lookup, logout, health checks, direct chat, a LangChain agent and a [custom LangGraph workflow](docs/langgraph.md).
 
 ## Employee web app
 

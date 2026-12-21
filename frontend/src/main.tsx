@@ -250,7 +250,7 @@ function Workspace({
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [notice, notify] = useState("");
-  const [agent, setAgent] = useState(true),
+  const [mode, setMode] = useState("/agent/chat"),
     [more, setMore] = useState(false),
     [older, setOlder] = useState(false),
     [moreTickets, setMoreTickets] = useState(false);
@@ -336,7 +336,7 @@ function Workspace({
     const message = draft.trim();
     if (!message) return;
     void perform(async () => {
-      const r = await call<Reply>(agent ? "/agent/chat" : "/chat", {
+      const r = await call<Reply>(mode, {
         message,
         chat_id: chatId || undefined,
       });
@@ -571,14 +571,26 @@ function Workspace({
                   }}
                 />
                 <div className="flex items-center justify-between">
-                  <button
-                    disabled={busy}
-                    onClick={() => setAgent(!agent)}
-                    title="Switch chat mode"
-                  >
-                    {agent ? "LangChain agent" : "Direct chat"}
-                    <ChevronDown />
-                  </button>
+                  <div className="relative text-sm font-semibold text-emerald-800">
+                    <select
+                      aria-label="Chat mode"
+                      disabled={busy}
+                      value={mode}
+                      className="appearance-none cursor-pointer py-2 pr-7"
+                      onChange={(e) => {
+                        setMode(e.target.value);
+                        setError("");
+                      }}
+                    >
+                      <option value="/agent/chat">LangChain agent</option>
+                      <option value="/langgraph/chat">LangGraph agent</option>
+                      <option value="/chat">Direct chat</option>
+                    </select>
+                    <ChevronDown
+                      size={16}
+                      className="absolute right-1 top-2.5 pointer-events-none"
+                    />
+                  </div>
                   <button
                     className="primary"
                     aria-label="Send message"
