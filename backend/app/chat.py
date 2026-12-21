@@ -9,6 +9,7 @@ from .langchain_agent import run_agent
 from .langgraph_agent import run_graph
 from .tickets import Preview, preview
 from .memory import load_context
+from .monitoring import monitor
 
 router = APIRouter(tags=["IT support"])
 
@@ -45,6 +46,12 @@ def graph_chat(data: ChatRequest, session=Depends(current_session), conn=Depends
 
 
 def conversation(data, session, conn, agent=None):
+    mode = "direct" if agent is None else "langgraph" if agent is run_graph else "langchain"
+    with monitor(session[0], mode):
+        return handle_turn(data, session, conn, agent)
+
+
+def handle_turn(data, session, conn, agent):
     user_id = session[0]
     chat_id = data.chat_id
     history = load_context(conn, user_id, chat_id) if chat_id else []

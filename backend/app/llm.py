@@ -8,6 +8,7 @@ from fastapi import HTTPException
 from openai import OpenAI, OpenAIError, APITimeoutError, RateLimitError
 
 from .database import ROOT
+from .monitoring import begin_call
 
 log = logging.getLogger("uvicorn.error")
 INSTRUCTIONS = (
@@ -31,6 +32,7 @@ def generate(messages):
     start = perf_counter()
     try:
         with OpenAI(api_key=key.strip(), timeout=30, max_retries=1) as client:
+            metrics = begin_call(model)
             result = client.responses.create(
                 model=model, instructions=INSTRUCTIONS, input=messages,
                 store=False, max_output_tokens=1200,
@@ -41,6 +43,10 @@ def generate(messages):
         raise HTTPException(429, "Model quota or rate limit reached") from None
     except OpenAIError:
         raise HTTPException(502, "Model request failed. Check credentials and model access.") from None
+    if metrics and result.usage:
+        details = result.usage.input_tokens_details
+        metrics.record(result.usage.input_tokens, result.usage.output_tokens,
+                       getattr(details, "cached_tokens", 0), getattr(details, "cache_write_tokens", 0))
     if result.status != "completed" or not result.output_text.strip():
         raise HTTPException(502, "Model returned no complete text response")
     elapsed = round((perf_counter() - start) * 1000)

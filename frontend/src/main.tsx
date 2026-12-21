@@ -1,6 +1,8 @@
 import { useState, useEffect, useRef, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
+import { Usage, type UsageRows } from "./Usage";
 import {
+  Activity,
   ArrowRight,
   ArrowUp,
   ChevronDown,
@@ -230,12 +232,13 @@ function Auth({
   );
 }
 
-type Page = "Support chat" | "Tickets" | "Sessions";
+type Page = "Support chat" | "Tickets" | "Sessions" | "My usage";
 function Workspace({
   token,
   profile,
   leave,
 }: Login & { leave: (message: string) => void }) {
+  const [usage, setUsage] = useState<UsageRows>([]);
   const [page, setPage] = useState<Page>("Support chat"),
     [drawer, setDrawer] = useState(false);
   const [chats, setChats] = useState<Chat[]>([]),
@@ -330,6 +333,7 @@ function Workspace({
         setId(id);
         setDraft("");
       } else if (next === "Tickets") await fetchTickets();
+      else if (next === "My usage") setUsage(await call<UsageRows>("/usage"));
       else setSessions(await call<Session[]>("/sessions"));
       setPage(next);
     });
@@ -416,6 +420,14 @@ function Workspace({
         >
           <TicketIcon />
           My tickets
+        </button>
+        <button
+          className={page === "My usage" ? "active" : ""}
+          disabled={busy}
+          onClick={() => navigate("My usage")}
+        >
+          <Activity />
+          My usage
         </button>
         <button
           className={page === "Sessions" ? "active" : ""}
@@ -616,7 +628,13 @@ function Workspace({
         ) : (
           <section className="list">
             <div className="flex justify-between items-center mb-6">
-              <h2>{page === "Tickets" ? "My tickets" : "Active sessions"}</h2>
+              <h2>
+                {page === "Tickets"
+                  ? "My tickets"
+                  : page === "Sessions"
+                    ? "Active sessions"
+                    : page}
+              </h2>
               <button
                 aria-label="Refresh"
                 disabled={busy}
@@ -625,7 +643,9 @@ function Workspace({
                 <RefreshCw />
               </button>
             </div>
-            {page === "Tickets" ? (
+            {page === "My usage" ? (
+              <Usage rows={usage} />
+            ) : page === "Tickets" ? (
               <>
                 {pending.length > 0 && (
                   <section aria-label="Pending approvals" className="mb-6">

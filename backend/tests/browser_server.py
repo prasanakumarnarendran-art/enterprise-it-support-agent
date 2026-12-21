@@ -2,12 +2,14 @@
 import uvicorn
 from tempfile import TemporaryDirectory
 from pathlib import Path
-from app import approvals, auth, chat, langgraph_agent
+from app import approvals, auth, chat, langgraph_agent, monitoring
 from app.main import app
 
 if __name__ == "__main__":
     with TemporaryDirectory() as directory, auth.connect() as conn:
         approvals.STORE = Path(directory) / "browser.sqlite3"
+        monitoring.STORE = Path(directory) / "usage.sqlite3"
+        monitoring.settings = lambda: {}
         class Transaction:
             execute = conn.execute
 

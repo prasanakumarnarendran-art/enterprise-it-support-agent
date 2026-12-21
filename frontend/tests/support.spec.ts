@@ -71,6 +71,11 @@ for (const width of [1280, 390]) {
     await expect(page.locator("article")).toHaveCount(1);
     await expect(page.getByText("Wi-Fi outage")).toBeVisible();
     await menu();
+    await click("My usage");
+    await expect(page.getByText("Reported tokens")).toBeVisible();
+    await expect(page.getByText(/diagnose_vpn/)).toBeVisible();
+    await expect(page.locator("article")).toHaveCount(3);
+    await menu();
     await click("Active sessions");
     await expect(page.getByText("This session")).toBeVisible();
     await page.locator("article button").click();

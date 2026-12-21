@@ -12,6 +12,7 @@ from openai import APITimeoutError, OpenAIError, RateLimitError
 
 from .llm import log, model_settings
 from .tickets import Draft, lookup
+from .monitoring import AgentMetrics
 
 
 @tool
@@ -62,7 +63,8 @@ def run_agent(messages, conn, user_id):
                             store=False, timeout=30, max_retries=1, max_tokens=1200)
         tools = [diagnose_wifi, diagnose_vpn, *ticket_tools(conn, user_id)]
         agent = create_agent(client, tools=tools, system_prompt=PROMPT)
-        state = agent.invoke({"messages": messages}, config={"recursion_limit": 8})
+        state = agent.invoke({"messages": messages}, config={
+            "recursion_limit": 8, "callbacks": [AgentMetrics(model)]})
     except GraphRecursionError:
         raise HTTPException(502, "Agent reached its tool-call limit") from None
     except APITimeoutError:

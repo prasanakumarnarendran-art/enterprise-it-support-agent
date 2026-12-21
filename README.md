@@ -4,6 +4,8 @@ The API provides account registration, login, profile lookup, logout, health che
 
 ## Employee web app
 
+Open **My usage** to see chat latency, model tokens, estimated cost and tool timings. See [monitoring setup](docs/monitoring.md) for optional LangSmith and OpenTelemetry exports.
+
 Start FastAPI on port 8000 using the instructions below. In a second terminal, run `cd frontend`, `npm ci`, then `npm run dev`. Open [Enterprise IT Support Operations Agent](http://127.0.0.1:5173). See the [frontend guide](frontend/README.md) for the workflow and tests.
 
 ## Try authentication in Swagger

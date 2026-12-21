@@ -12,6 +12,7 @@ from .database import psycopg
 from .langchain_agent import diagnose_vpn, diagnose_wifi
 from .llm import generate, log
 from .tickets import Draft, lookup
+from .monitoring import current, tool_finished
 
 Route = Literal["wifi", "vpn", "draft", "status", "clarify", "general"]
 
@@ -64,12 +65,20 @@ def classify(state: SupportState) -> SupportState:
 
 def diagnostic(state: SupportState) -> SupportState:
     tool = diagnose_wifi if state["route"] == "wifi" else diagnose_vpn
-    return {"reply": tool.invoke({})}
+    start = perf_counter()
+    try:
+        return {"reply": tool.invoke({})}
+    finally:
+        tool_finished(tool.name, start)
 
 
 def ticket_status(state: SupportState, runtime: Runtime[Employee]) -> SupportState:
     employee = runtime.context
-    ticket = lookup(employee.conn, employee.user_id, state["ticket_id"])
+    start = perf_counter()
+    try:
+        ticket = lookup(employee.conn, employee.user_id, state["ticket_id"])
+    finally:
+        tool_finished("track_ticket", start)
     if not ticket:
         return {"reply": "Ticket not found."}
     return {"reply": f"Ticket {ticket.ticket_id} is {ticket.status}."}
@@ -107,6 +116,8 @@ workflow = build_graph()
 def run_graph(messages, conn, user_id):
     started = perf_counter()
     result = workflow.invoke({"messages": messages}, context=Employee(conn, user_id))
+    if current.get():
+        current.get().route = result["route"]
     log.info("agent=langgraph route=%s latency_ms=%d", result["route"],
              round((perf_counter() - started) * 1000))
     return result["reply"], result.get("draft")

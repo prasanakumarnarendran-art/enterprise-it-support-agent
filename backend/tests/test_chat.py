@@ -25,11 +25,13 @@ async def test_chat(monkeypatch, path, tool):
             return httpx.Response(200, json={
                 "id": "resp_tool", "object": "response", "status": "completed",
                 "model": "test", "created_at": 1700000000,
+                "usage": {"input_tokens": 10, "output_tokens": 5, "total_tokens": 15},
                 "output": [{"type": "function_call", "name": tool, "arguments": json.dumps(args),
                             "call_id": "call_test", "id": "fc_test", "status": "completed"}],
             })
         return httpx.Response(200, json={
             "model": "test", "created_at": 1700000000,
+            "usage": {"input_tokens": 20, "output_tokens": 7, "total_tokens": 27},
             "id": "resp_test", "object": "response", "status": "completed",
             "output": [{"type": "message", "role": "assistant", "id": "msg_test",
                         "status": "completed", "content": [
@@ -74,6 +76,14 @@ async def test_chat(monkeypatch, path, tool):
                 monkeypatch.setenv("OPENAI_API_KEY", "fake-test-key")
                 r = await client.post(path, json=data)
                 assert r.status_code == 200
+                latest, failed = (await client.get("/usage")).json()
+                assert failed["status"] == 503
+                assert latest["status"] == 200
+                assert latest["calls"] == (2 if tool else 1)
+                assert latest["input_tokens"] == (30 if tool else 20)
+                assert latest["output_tokens"] == (12 if tool else 7)
+                if tool:
+                    assert latest["tools"][0]["name"] == tool
                 if tool == "prepare_ticket":
                     item = r.json()["ticket_request"]
                     assert item["chat_id"] == r.json()["chat_id"]
