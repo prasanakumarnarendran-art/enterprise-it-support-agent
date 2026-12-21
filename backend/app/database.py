@@ -10,13 +10,16 @@ import psycopg
 from dotenv import dotenv_values
 
 ROOT = Path(__file__).resolve().parents[1]
-LOCAL = dict(host="127.0.0.1", port=5432, connect_timeout=3)
+LOCAL = dict(host=os.getenv("IT_DB_HOST", "127.0.0.1"),
+             port=int(os.getenv("IT_DB_PORT", "5432")), connect_timeout=3)
 DB = "enterprise_it_support"
 ROLE = "it_support_app"
 
 
 def connect():
-    password = dotenv_values(ROOT / ".env").get("IT_DB_PASSWORD")
+    secret = os.getenv("IT_DB_PASSWORD_FILE")
+    password = (Path(secret).read_text(encoding="utf-8").strip() if secret else
+                os.getenv("IT_DB_PASSWORD") or dotenv_values(ROOT / ".env").get("IT_DB_PASSWORD"))
     if not password:
         raise RuntimeError("Run backend/setup_db.py first")
     return psycopg.connect(**LOCAL, dbname=DB, user=ROLE, password=password)

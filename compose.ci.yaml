@@ -1,0 +1,20 @@
+# CI only. Make PostgreSQL accessible to test processes on the runner.
+services:
+  db:
+    ports: ["127.0.0.1:55432:5432"]
+    networks: [testhost]
+    volumes:
+      - type: tmpfs
+        target: /var/lib/postgresql
+  api:
+    volumes:
+      - type: tmpfs
+        target: /srv/.monitoring
+        tmpfs:
+          mode: 01777
+      - type: tmpfs
+        target: /srv/.checkpoints
+        tmpfs:
+          mode: 01777
+networks:
+  testhost:

@@ -1,0 +1,79 @@
+name: enterprise-it-support
+services:
+  db:
+    image: postgres:18-bookworm
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: enterprise_it_support
+      POSTGRES_PASSWORD_FILE: /run/secrets/admin_password
+    secrets: [admin_password, app_password]
+    volumes:
+      - pgdata:/var/lib/postgresql
+      - ./backend/schema.sql:/docker-entrypoint-initdb.d/schema.txt:ro
+      - ./deploy/init.sql:/docker-entrypoint-initdb.d/10-setup.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "enterprise_it_support"]
+      interval: 5s
+      timeout: 4s
+      retries: 20
+    networks: [data]
+  api:
+    image: ${IMAGE_PREFIX:-enterprise-it-support}-api:${IMAGE_TAG:-local}
+    build: ./backend
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    secrets: [app_password]
+    environment:
+      IT_DB_HOST: db
+      IT_DB_PASSWORD_FILE: /run/secrets/app_password
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-6-luna}
+      SUPPORT_LANGSMITH_ENABLED: ${SUPPORT_LANGSMITH_ENABLED:-false}
+      LANGSMITH_API_KEY: ${LANGSMITH_API_KEY:-}
+      LANGSMITH_PROJECT: ${LANGSMITH_PROJECT:-it-support}
+      SUPPORT_OTLP_ENDPOINT: ${SUPPORT_OTLP_ENDPOINT:-}
+    volumes:
+      - reviews:/srv/.checkpoints
+      - usage:/srv/.monitoring
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    networks: [web, data]
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health/database', timeout=4)"]
+      interval: 10s
+      timeout: 6s
+      retries: 12
+      start_period: 20s
+  web:
+    image: ${IMAGE_PREFIX:-enterprise-it-support}-web:${IMAGE_TAG:-local}
+    build: ./frontend
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    ports: ["127.0.0.1:${WEB_PORT:-8080}:8080"]
+    networks: [web]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    read_only: true
+    tmpfs: [/tmp]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/api/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 8
+networks:
+  data:
+    internal: true
+  web:
+volumes:
+  pgdata:
+  reviews:
+  usage:
+secrets:
+  admin_password:
+    file: ./.secrets/admin_password
+  app_password:
+    file: ./.secrets/app_password

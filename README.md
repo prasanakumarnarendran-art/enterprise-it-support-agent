@@ -1,5 +1,39 @@
 # Enterprise IT Support Operations Agent
 
+## Run with Docker Compose
+
+With Docker Desktop running in Linux container mode, open the repository root in PowerShell. Install Python 3 first if needed.
+
+```powershell
+python deploy/init_secrets.py
+docker compose up -d --build --wait --wait-timeout 180
+python deploy/smoke.py
+```
+
+Open [the Docker app](http://127.0.0.1:8080). Register a new employee in the separate Docker database, choose **LangGraph agent**, and try “My VPN is down”. No model key is needed for this simulated check. See the [deployment guide](docs/deployment.md) for configuration, CI/CD and private EC2 deployment.
+
+```mermaid
+flowchart LR
+    Employee --> Web[React and Nginx]
+    Web -->|/api| API[FastAPI]
+    API --> Auth[JWT sessions and ownership checks]
+    API --> DB[(PostgreSQL)]
+    API --> Direct[Direct chat]
+    API --> LC[LangChain]
+    API --> LG[LangGraph]
+    Direct --> OpenAI
+    LC --> OpenAI
+    LG --> OpenAI
+    LG --> Tools[Diagnostics and tickets]
+    LC --> Tools
+    Tools --> Review[Employee approval]
+    Review --> Checkpoints[(SQLite checkpoints)]
+    Review --> DB
+    API --> Usage[Local usage and optional tracing]
+```
+
+## Implementation
+
 The API provides account registration, login, profile lookup, logout, health checks, direct chat, a LangChain agent and a [custom LangGraph workflow](docs/langgraph.md).
 
 ## Employee web app
