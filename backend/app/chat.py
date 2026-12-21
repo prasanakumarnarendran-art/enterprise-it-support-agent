@@ -45,7 +45,8 @@ def conversation(data, session, conn, *, use_agent):
     reply, draft = run_agent(messages, conn, user_id) if use_agent else (generate(messages), None)
     if not chat_id:
         chat_id = conn.execute(
-            "INSERT INTO chats(user_id) VALUES (%s) RETURNING id", (user_id,)
+            "INSERT INTO chats(user_id,title) VALUES (%s,%s) RETURNING id",
+            (user_id, " ".join(data.message.split())[:70]),
         ).fetchone()[0]
     conn.execute(
         """INSERT INTO messages(chat_id,role,content)

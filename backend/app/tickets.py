@@ -4,7 +4,7 @@ from threading import Lock
 from typing import Literal
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field
 
 from .auth import current_session, database
@@ -109,6 +109,19 @@ def decide(request_id: UUID, data: Decision, session=Depends(current_session),
     ticket = lookup(conn, user_id, request_id)
     conn.commit()
     return ticket
+
+
+@router.get("")
+def list_tickets(session=Depends(current_session), conn=Depends(database),
+                 limit: int = Query(20, ge=1, le=100),
+                 offset: int = Query(0, ge=0)) -> list[Ticket]:
+    """List the signed-in employee's tickets, most recent first."""
+    rows = conn.execute(
+        """SELECT id,chat_id,description,status,approved_at,created_at
+           FROM tickets WHERE user_id=%s ORDER BY created_at DESC,id DESC LIMIT %s OFFSET %s""",
+        (session[0], limit, offset),
+    ).fetchall()
+    return [Ticket(**dict(zip(Ticket.model_fields, row))) for row in rows]
 
 
 @router.get("/{ticket_id}")

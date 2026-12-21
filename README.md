@@ -2,6 +2,10 @@
 
 The API provides account registration, login, profile lookup, logout, health checks, direct chat and a LangChain support agent.
 
+## Employee web app
+
+Start FastAPI on port 8000 using the instructions below. In a second terminal, run `cd frontend`, `npm ci`, then `npm run dev`. Open [Canopy IT Support](http://127.0.0.1:5173). See the [frontend guide](frontend/README.md) for the workflow and tests.
+
 ## Try authentication in Swagger
 
 1. Expand POST /register and choose Try it out. Supply name, email and a new password of 12 to 128 characters in the request body.

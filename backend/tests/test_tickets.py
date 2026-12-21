@@ -66,11 +66,13 @@ async def lifecycle(client, conn, owner, other):
         ticket = result.json()
         assert ticket["status"] == "open" and ticket["description"] == data["description"]
         assert (await client.get(track)).json() == ticket
+        assert (await client.get("/tickets")).json() == [ticket]
         args = {"ticket_id": request_id}
         assert "is open" in ticket_tools(conn, owner)[1].invoke(args)
         assert "not found" in ticket_tools(conn, other)[1].invoke(args)
         app.dependency_overrides[auth.current_session] = lambda: (other, "two")
         assert (await client.get(track)).status_code == 404
         foreign = {**data, "chat_id": ticket["chat_id"]}
+        assert (await client.get("/tickets")).json() == []
         assert (await client.post(base, json=foreign)).status_code == 404
     assert conn.execute("SELECT count(*) FROM tickets WHERE user_id=%s", (owner,)).fetchone()[0] == 1
