@@ -1,4 +1,4 @@
-# Canopy IT Support
+# Enterprise IT Support Operations Agent
 
 This React, TypeScript and Tailwind CSS client uses the local FastAPI server.
 

@@ -89,14 +89,18 @@ select:focus-visible {
   font-size: 26px;
   letter-spacing: -1.1px;
 }
+.brand svg {
+  flex: none;
+}
 .brand span {
-  border-left: 1px solid currentColor;
-  padding-left: 14px;
-  margin-left: 5px;
-  font-size: 14px;
-  letter-spacing: 0.05px;
-  font-weight: 500;
-  opacity: 0.83;
+  line-height: 1.2;
+  text-wrap: balance;
+  font-size: 21px;
+  letter-spacing: -0.5px;
+}
+.sidebar .brand span, .login .brand span {
+  font-size: 16px;
+  max-width: 185px;
 }
 h1,
 h2 {

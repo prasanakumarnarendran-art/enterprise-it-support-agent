@@ -44,11 +44,13 @@ const date = (value: string) =>
     hour: "numeric",
     minute: "2-digit",
   });
+const appName = "Enterprise IT Support Operations Agent";
+
 function Brand() {
   return (
     <div className="brand">
       <Trees size={31} strokeWidth={2.3} />
-      Canopy<span>IT Support</span>
+      <span>{appName}</span>
     </div>
   );
 }
@@ -59,12 +61,12 @@ function App() {
   const [note, setNote] = useState("");
   const [ready, setReady] = useState(false);
   function leave(message: string) {
-    sessionStorage.removeItem("canopy-session");
+    sessionStorage.removeItem("enterprise-it-support-session");
     setLogin(undefined);
     setNote(message);
   }
   useEffect(() => {
-    const token = sessionStorage.getItem("canopy-session");
+    const token = sessionStorage.getItem("enterprise-it-support-session");
     if (!token) {
       setReady(true);
       return;
@@ -106,7 +108,7 @@ function Auth({
         { email: values.email, password: values.password },
       );
       const profile = await api<Profile>("/me", token);
-      sessionStorage.setItem("canopy-session", token);
+      sessionStorage.setItem("enterprise-it-support-session", token);
       enter({ token, profile });
     } catch (err) {
       setError(
@@ -206,7 +208,7 @@ function Auth({
             <ArrowRight />
           </button>
           <div className="switch">
-            {register ? "Already registered?" : "New to Canopy?"}{" "}
+            {register ? "Already registered?" : "Need an account?"}{" "}
             <button
               disabled={busy}
               type="button"
@@ -540,7 +542,7 @@ function Workspace({
                   )}
                   {messages.map((m) => (
                     <div key={m.id} className={"bubble " + m.role}>
-                      <strong>{m.role === "user" ? "You" : "Canopy"}</strong>
+                      <strong>{m.role === "user" ? "You" : appName}</strong>
                       <div>{m.content}</div>
                     </div>
                   ))}
