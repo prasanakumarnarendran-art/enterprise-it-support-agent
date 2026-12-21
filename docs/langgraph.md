@@ -29,4 +29,4 @@ The classifier uses English keywords and explicit request patterns. It reads onl
 
 The graph runs once per turn. Its typed state carries messages, route, optional ticket ID, draft and reply. The signed-in employee and database connection come from server-side runtime context. PostgreSQL stores the conversation history. The graph does not save intermediate checkpoints.
 
-The graph ends before approval. The existing authenticated decision endpoint creates the ticket only when the employee approves the exact preview. Declining creates no ticket. Pending previews expire after 15 minutes or a server restart.
+The routing graph hands the draft to a [separate persistent LangGraph review workflow](tickets.md). All three entry points (manual, LangChain and LangGraph) share this approval boundary. It pauses with interrupt and resumes using the authenticated employee decision. Pending previews survive restarts for up to 15 minutes.

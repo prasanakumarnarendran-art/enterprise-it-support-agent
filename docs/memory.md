@@ -24,4 +24,4 @@ PostgreSQL keeps the full history. For both model routes, the server sends up to
 
 GET /sessions lists your session IDs, expiration times and current login. DELETE /sessions/{session_id} signs out the selected login. POST /logout signs out only this login.
 
-The server tracks active sessions in memory for 30 minutes. Restarting the API clears sessions and pending ticket requests. Saved chats and approved tickets stay in PostgreSQL. Another account receives 404 when requesting a private chat or revoking a session it does not own.
+The server tracks active sessions in memory for 30 minutes. Restarting the API clears sessions. Pending ticket requests remain in local SQLite until expiry. Saved chats and approved tickets stay in PostgreSQL. Another account receives 404 when requesting a private chat or revoking a session it does not own.

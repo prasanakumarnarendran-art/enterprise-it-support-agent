@@ -246,6 +246,7 @@ function Workspace({
   const [draft, setDraft] = useState(""),
     [issue, setIssue] = useState(""),
     [preview, setPreview] = useState<Preview>(),
+    [pending, setPending] = useState<Preview[]>([]),
     [creating, setCreating] = useState(false);
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
@@ -280,6 +281,7 @@ function Workspace({
     setMore(items.length > 20);
   }
   async function fetchTickets(offset = 0) {
+    if (!offset) setPending(await call<Preview[]>("/tickets/requests"));
     const items = await call<Ticket[]>("/tickets?limit=21&offset=" + offset);
     setTickets((old) => [...(offset ? old : []), ...items.slice(0, 20)]);
     setMoreTickets(items.length > 20);
@@ -361,6 +363,9 @@ function Workspace({
       setPreview(undefined);
       setIssue("");
       if (result === "declined") {
+        setPending((old) =>
+          old.filter((item) => item.request_id !== preview.request_id),
+        );
         notify("Request declined. No ticket created.");
         return;
       }
@@ -622,7 +627,29 @@ function Workspace({
             </div>
             {page === "Tickets" ? (
               <>
-                {!tickets.length && (
+                {pending.length > 0 && (
+                  <section aria-label="Pending approvals" className="mb-6">
+                    <h3>Pending approvals</h3>
+                    {pending.map((item) => (
+                      <article key={item.request_id}>
+                        <small>Review before {date(item.expires_at)}</small>
+                        <p>{item.description}</p>
+                        <button
+                          className="outlineBtn"
+                          disabled={busy}
+                          onClick={() => {
+                            setError("");
+                            setPreview(item);
+                            setCreating(true);
+                          }}
+                        >
+                          Review ticket
+                        </button>
+                      </article>
+                    ))}
+                  </section>
+                )}
+                {!tickets.length && !pending.length && (
                   <p>No tickets yet. Select New ticket to request help.</p>
                 )}
                 {tickets.map((t) => (
@@ -692,8 +719,8 @@ function Workspace({
           <>
             <p className="my-4 whitespace-pre-wrap">{preview.description}</p>
             <small>
-              Approve before {date(preview.expires_at)}. Closing leaves this
-              request unapproved.
+              Approve before {date(preview.expires_at)}. You can reopen this
+              request under My tickets until it expires.
             </small>
             <div className="flex gap-3 mt-6">
               <button

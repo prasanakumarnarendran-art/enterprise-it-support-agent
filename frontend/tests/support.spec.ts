@@ -54,6 +54,15 @@ for (const width of [1280, 390]) {
       await click("New ticket");
       await page.locator("dialog textarea").fill("Wi-Fi outage");
       await click("Review request");
+      if (decision === "Approve & create") {
+        await click("Close");
+        await page.reload();
+        await menu();
+        await click("My tickets");
+        await expect(page.getByText("Pending approvals")).toBeVisible();
+        await click("Review ticket");
+        await expect(page.locator("dialog")).toContainText("Wi-Fi outage");
+      }
       await click(decision);
       await expect(page.locator("dialog")).not.toBeVisible();
       if (decision === "Decline")

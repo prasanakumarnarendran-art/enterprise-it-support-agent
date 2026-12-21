@@ -1,6 +1,6 @@
 """Ticket workflow: preview, employee decision, then owner-only tracking."""
 from datetime import datetime, timedelta, timezone
-from threading import Lock
+from . import approvals
 from typing import Literal
 from uuid import UUID, uuid4
 
@@ -37,22 +37,18 @@ class Ticket(BaseModel):
     created_at: datetime
 
 
-# Matches the local server's single-process session lifetime.
-pending: dict[UUID, tuple[UUID, Preview]] = {}
-lock = Lock()
-
-
 def preview(user_id, draft):
     now = datetime.now(timezone.utc)
     item = Preview(**draft.model_dump(), request_id=uuid4(),
                    expires_at=now + timedelta(minutes=15))
-    with lock:
-        for key in [k for k, (_, p) in pending.items() if p.expires_at <= now]:
-            del pending[key]
-        if sum(owner == user_id for owner, _ in pending.values()) >= 20:
-            raise HTTPException(429, "Too many pending ticket requests")
-        pending[item.request_id] = (user_id, item)
+    approvals.pause(user_id, item)
     return item
+
+
+@router.get("/requests")
+def pending_requests(session=Depends(current_session)) -> list[Preview]:
+    """Recover your unexpired reviews after closing the dialog or signing back in."""
+    return [Preview.model_validate(item) for item in approvals.pending(session[0])]
 
 
 def require_chat(conn, user_id, chat_id):
@@ -83,16 +79,20 @@ def decide(request_id: UUID, data: Decision, session=Depends(current_session),
            conn=Depends(database)) -> Ticket | Literal["declined"]:
     """Only the employee can approve the exact description shown in the preview."""
     user_id = session[0]
-    # Claim once before writing so concurrent approvals cannot create duplicates.
-    with lock:
-        entry = pending.get(request_id)
-        if not entry or entry[0] != user_id:
-            raise HTTPException(404, "Request not found")
-        _, draft = pending.pop(request_id)
-    if draft.expires_at <= datetime.now(timezone.utc):
-        raise HTTPException(410, "Request expired")
-    if data.decision == "decline":
-        return "declined"
+    with approvals.resume(user_id, request_id, data.decision) as saved:
+        if data.decision == "decline":
+            return "declined"
+        draft = Preview.model_validate(saved)
+        if draft.request_id != request_id:
+            raise HTTPException(409, "Checkpoint mismatch")
+        existing = lookup(conn, user_id, request_id)
+        if existing:
+            return existing
+        return create_ticket(conn, user_id, draft)
+
+
+def create_ticket(conn, user_id, draft):
+    request_id = draft.request_id
 
     require_chat(conn, user_id, draft.chat_id)
     chat_id = draft.chat_id

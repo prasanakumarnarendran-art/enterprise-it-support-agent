@@ -3,6 +3,7 @@ __pycache__/
 .pytest_cache/
 *.pyc
 .env
+backend/.checkpoints/
 node_modules/
 dist/
 test-results/

@@ -1,9 +1,9 @@
-from uuid import UUID, uuid4
+from uuid import uuid4
 
 import httpx
 import pytest
 
-from app import auth, tickets
+from app import auth, approvals
 from app.langchain_agent import ticket_tools
 from app.langgraph_agent import run_graph
 from app.main import app
@@ -49,17 +49,20 @@ async def lifecycle(client, conn, owner, other):
         decide = f"{base}/{request_id}/decision"
         track = f"/tickets/{request_id}"
         assert (await client.get(track)).status_code == 404
+        assert (await client.get(base)).json() == [response.json()]
         if action == "expire":
-            from datetime import timedelta
-            tickets.pending[UUID(request_id)][1].expires_at -= timedelta(hours=1)
+            with approvals.storage() as (saver, _), saver.conn:
+                saver.conn.execute("UPDATE reviews SET expires=0 WHERE thread=?", (request_id,))
             assert (await client.post(decide, json=approve)).status_code == 410
             continue
         app.dependency_overrides[auth.current_session] = lambda: (other, "two")
+        assert (await client.get(base)).json() == []
         assert (await client.post(decide, json=approve)).status_code == 404
         app.dependency_overrides[auth.current_session] = lambda: (owner, "one")
         assert (await client.post(decide, json={**approve, **data})).status_code == 422
         result = await client.post(decide, json={"decision": action})
         assert result.status_code == 200
+        assert (await client.get(base)).json() == []
         assert (await client.post(decide, json=approve)).status_code == 404
         if action == "decline":
             assert (await client.get(track)).status_code == 404

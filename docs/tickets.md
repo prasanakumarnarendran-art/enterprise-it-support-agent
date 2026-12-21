@@ -36,4 +36,14 @@ Copy ticket_id from the approval response into GET /tickets/{ticket_id}. The ini
 
 With an OpenAI key configured, ask POST /agent/chat to open a ticket. Review ticket_request and use its request_id in step 3. A chat message cannot authorize creation. To look up status, include the ticket ID in your question.
 
-Pending requests live in one server process for 15 minutes, with a limit of 20 per employee. Restarting the server clears them. If approval fails during a database outage, check GET /tickets/{ticket_id} using the request ID before creating a new request. An approved ticket uses the same ID.
+## Recover a paused request
+
+Close the preview and open **My tickets → Pending approvals → Review ticket**. After a server restart, sign in again with the same account. GET /tickets/requests returns only your unexpired previews. Each employee can have up to 20 pending requests. The original 15-minute deadline still applies after a restart.
+
+The shared LangGraph review workflow calls interrupt with the exact preview. The authenticated decision endpoint verifies owner and expiry before calling Command(resume=...). The model cannot resume a request. A decline creates no ticket. Only approval allows the server to save the ticket in PostgreSQL.
+
+If the database is interrupted during approval, check GET /tickets/{ticket_id} using the request ID. A saved ticket uses the same ID. If no ticket was saved, retry the same decision before expiry. A recorded approval cannot be changed to a decline.
+
+## Local storage
+
+Run one API worker. The SQLite checkpointer stores preview text, request IDs, employee IDs and expiry locally under backend/.checkpoints/. Keep this directory private and persistent. It is ignored by Git. Completed checkpoints are removed after processing. Expired ones are rejected and cleaned up on access. Sessions still expire on API restart.

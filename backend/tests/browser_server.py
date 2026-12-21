@@ -1,10 +1,13 @@
 """Local browser test harness. Never run on a public interface."""
 import uvicorn
-from app import auth, chat, langgraph_agent
+from tempfile import TemporaryDirectory
+from pathlib import Path
+from app import approvals, auth, chat, langgraph_agent
 from app.main import app
 
 if __name__ == "__main__":
-    with auth.connect() as conn:
+    with TemporaryDirectory() as directory, auth.connect() as conn:
+        approvals.STORE = Path(directory) / "browser.sqlite3"
         class Transaction:
             execute = conn.execute
 
